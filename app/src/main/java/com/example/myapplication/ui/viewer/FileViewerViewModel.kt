@@ -12,6 +12,7 @@ import ai.koog.prompt.llm.LLMCapability
 import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttp
 import org.slf4j.LoggerFactory
@@ -222,7 +224,16 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 }
 
-                agent.run(instruction)
+                try {
+                    agent.run(instruction)
+                } catch (e: Exception) {
+                    val msg = e.message ?: "Unknown error"
+                    onStatus("Error: $msg")
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+
             }
         }
     }
