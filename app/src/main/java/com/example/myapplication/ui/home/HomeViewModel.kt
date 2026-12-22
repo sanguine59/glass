@@ -37,6 +37,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(dialog = HomeDialog.Actions(entry)) }
     }
 
+    fun refresh() {
+        load(currentDir)
+    }
+
     fun navigateUp() {
         if (repository.isRoot(currentDir)) return
         load(currentDir.parentFile ?: repository.root)
@@ -122,6 +126,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     title = if (isRoot) "glass" else dir.relativeTo(repository.root).path,
                     isRoot = isRoot,
+                    currentPath = dir.absolutePath,
                     entries = entries,
                 )
             }

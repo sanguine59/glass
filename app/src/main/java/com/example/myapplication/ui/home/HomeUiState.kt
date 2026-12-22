@@ -5,6 +5,7 @@ import com.example.myapplication.data.model.FileEntry
 data class HomeUiState(
     val title: String = "glass",
     val isRoot: Boolean = true,
+    val currentPath: String? = null,
     val entries: List<FileEntry> = emptyList(),
     val isImporting: Boolean = false,
     val dialog: HomeDialog? = null,

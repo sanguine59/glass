@@ -11,7 +11,8 @@ class IdeWorkspaceTools(
 
     private fun resolveSafe(relativePath: String): File {
         val target = File(workspaceDir, relativePath).canonicalFile
-        require(target.path.startsWith(workspaceDir.canonicalPath)) {
+        val root = workspaceDir.canonicalFile
+        require(target == root || target.startsWith(root)) {
             "Access denied: path escapes project working directory"
         }
         return target
@@ -52,5 +53,19 @@ class IdeWorkspaceTools(
         file.writeText(content)
         onFileModified(file)
         return "Saved ${file.relativeTo(workspaceDir).path}"
+    }
+
+    @Tool
+    @LLMDescription("Delete a file or folder (recursively) in the project working directory")
+    fun deleteFile(
+        @LLMDescription("Relative path from project root")
+        path: String
+    ): String {
+        val file = resolveSafe(path)
+        if (file.canonicalPath == workspaceDir.canonicalPath) return "Refusing to delete the project root"
+        if (!file.exists()) return "File not found: $path"
+        val deleted = file.deleteRecursively()
+        onFileModified(file)
+        return if (deleted) "Deleted ${file.relativeTo(workspaceDir).path}" else "Could not fully delete $path"
     }
 }
