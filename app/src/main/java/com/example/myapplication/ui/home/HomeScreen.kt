@@ -189,6 +189,7 @@ fun SettingScreen(onBack: () -> Unit) {
     val themeMode by app.themePrefs.mode.collectAsState()
     val apiKeyStorage = remember { ApiKeyStorage(context) }
     var userInput by remember { mutableStateOf(apiKeyStorage.getOpenRouterKey().orEmpty()) }
+    var modelInput by remember { mutableStateOf(apiKeyStorage.getModel()) }
 
     Column(
         modifier = Modifier
@@ -204,12 +205,26 @@ fun SettingScreen(onBack: () -> Unit) {
         ) {
             TextButton(onClick = {
                 apiKeyStorage.saveOpenRouterKey(apiKey = userInput.trim())
+                apiKeyStorage.saveModel(modelInput)
                 onBack()
             }) {
                 Text(text = "Save", color = white, fontSize = 24.sp)
             }
         }
         TextArea(text = userInput, onTextChange = { userInput = it })
+
+        Text(text = "model", color = white)
+        OutlinedTextField(
+            value = modelInput,
+            onValueChange = { modelInput = it },
+            label = { Text("OpenRouter model id") },
+            placeholder = { Text(ApiKeyStorage.DEFAULT_MODEL) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        TextButton(onClick = { modelInput = ApiKeyStorage.DEFAULT_MODEL }) {
+            Text(text = "use default (${ApiKeyStorage.DEFAULT_MODEL})", color = white, fontSize = 14.sp)
+        }
 
         Text(
             text = "Theme",

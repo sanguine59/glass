@@ -249,6 +249,7 @@ fun AgentPromptBar(
                         viewModel.runAgentInstruction(
                             instruction = prompt,
                             apiKey = key,
+                            modelId = keyStorage.getModel(),
                             workspacePath = workspacePath,
                             onFilesChanged = onFilesChanged,
                         )
