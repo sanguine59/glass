@@ -7,10 +7,10 @@ import android.widget.Toast
 import com.example.myapplication.data.local.FileStorage
 import com.example.myapplication.data.local.ZipImporter
 import com.example.myapplication.data.repository.FileRepository
+import com.example.myapplication.data.runtime.BinLinker
 import com.example.myapplication.data.runtime.NodeRuntime
 import com.example.myapplication.data.runtime.PrefixInstaller
 import com.example.myapplication.data.runtime.ProjectRunner
-import com.example.myapplication.data.runtime.ShebangFixer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -27,6 +27,6 @@ class AppContainer(context: Context) {
     private val nodeRuntime: NodeRuntime by lazy { NodeRuntime(app) }
 
     val projectRunner: ProjectRunner by lazy {
-        ProjectRunner(nodeRuntime, PrefixInstaller(app, nodeRuntime), ShebangFixer(), appScope)
+        ProjectRunner(nodeRuntime, PrefixInstaller(app, nodeRuntime), BinLinker(), appScope)
     }
 }

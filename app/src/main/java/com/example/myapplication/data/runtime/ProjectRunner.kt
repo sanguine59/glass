@@ -20,7 +20,7 @@ import java.io.File
 class ProjectRunner(
     private val node: NodeRuntime,
     private val prefix: PrefixInstaller,
-    private val shebangFixer: ShebangFixer,
+    private val binLinker: BinLinker,
     private val scope: CoroutineScope,
 ) {
 
@@ -92,8 +92,8 @@ class ProjectRunner(
             if (!hadModules) return fail(project, "npm install failed (exit $install)")
             log("npm install failed (exit $install), continuing with the existing node_modules")
         }
-        val fixed = shebangFixer.fix(project, prefix.nodeLink)
-        if (fixed > 0) log("patched $fixed script(s) in node_modules/.bin to use the bundled node")
+        val linked = binLinker.link(project, prefix.nodeLink)
+        if (linked > 0) log("linked $linked command(s) in node_modules/.bin to the bundled node")
 
         val tsc = node.tscEntry(project)
         if (File(project, "tsconfig.json").isFile && tsc.isFile) {
@@ -176,11 +176,17 @@ class ProjectRunner(
 
     private fun detectServer(project: String, line: String) {
         if (_state.value is RunState.Serving) return
-        val url = LOCAL_URL.find(line)?.groupValues?.get(1) ?: return
+        val url = serverUrl(line) ?: return
         val port = PORT.find(url)?.groupValues?.get(1)
         val lanUrl = port?.let { p -> DeviceNet.primary()?.let { "http://$it:$p/" } }
         _state.value = RunState.Serving(project, url, lanUrl)
         lanUrl?.let { log("lan: $it") }
+    }
+
+    private fun serverUrl(line: String): String? {
+        LOCAL_URL.find(line)?.let { return it.groupValues[1] }
+        LOOPBACK_URL.find(line)?.let { return it.value.replace(ANY_HOST, "localhost") }
+        return LISTEN_PORT.find(line)?.let { "http://localhost:${it.groupValues[1]}/" }
     }
 
     private fun readScripts(project: File): Map<String, String> {
@@ -213,6 +219,9 @@ class ProjectRunner(
         const val MAX_LINES = 3_000
         val ANSI = Regex("\u001B\\[[0-9;?]*[ -/]*[@-~]")
         val LOCAL_URL = Regex("""Local:\s+(https?://\S+)""")
+        val LOOPBACK_URL = Regex("""https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?]):\d{2,5}\S*""")
+        val ANY_HOST = Regex("""0\.0\.0\.0|\[::1?]""")
+        val LISTEN_PORT = Regex("""(?i)\b(?:listening|running|started|ready|serving)\b.*?\bport\s*:?\s*(\d{2,5})\b""")
         val PORT = Regex(""":(\d+)""")
         val REFERENCES = Regex(""""references"\s*:""")
         const val NATIVE_TYPESCRIPT_MAJOR = 7

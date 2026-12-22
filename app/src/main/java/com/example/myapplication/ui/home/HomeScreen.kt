@@ -49,7 +49,6 @@ import com.example.myapplication.ui.viewer.AgentPromptBar
 import com.example.myapplication.ui.viewer.FileViewerViewModel
 import com.example.myapplication.util.ApiKeyStorage
 import com.example.myapplication.util.ThemeMode
-import java.io.File
 
 @Composable
 fun HomeScreen(
@@ -62,8 +61,6 @@ fun HomeScreen(
     val black = MaterialTheme.colorScheme.background
     val white = MaterialTheme.colorScheme.onBackground
     var showAgentBar by rememberSaveable { mutableStateOf(false) }
-
-    val currentFolder: String? = state.entries.firstOrNull()?.let { File(it.path).parent }
 
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importZip(uri)
@@ -138,8 +135,8 @@ fun HomeScreen(
         if (showAgentBar) {
             AgentPromptBar(
                 viewModel = agentViewModel,
-                workspacePath = currentFolder,
-                // onFilesChanged = { viewModel.<your reload function>() },
+                workspacePath = state.currentPath,
+                onFilesChanged = viewModel::refresh,
             )
         }
     }

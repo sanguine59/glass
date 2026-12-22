@@ -50,7 +50,23 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
     val runState: StateFlow<RunState> = runner.state
     val logs: StateFlow<List<String>> = runner.logs
 
+    private val _agentLog = MutableStateFlow<List<AgentLogEntry>>(emptyList())
+    val agentLog: StateFlow<List<AgentLogEntry>> = _agentLog.asStateFlow()
+
+    private val _agentRunning = MutableStateFlow(false)
+    val agentRunning: StateFlow<Boolean> = _agentRunning.asStateFlow()
+
     private var loadJob: Job? = null
+
+    private fun log(kind: AgentLogEntry.Kind, text: String) {
+        _agentLog.update { it + AgentLogEntry(kind, text) }
+    }
+
+    fun clearAgentLog() {
+        if (!_agentRunning.value) _agentLog.value = emptyList()
+    }
+
+    fun logAgentInfo(text: String) = log(AgentLogEntry.Kind.INFO, text)
 
     fun open(path: String) {
         if (_uiState.value.path == path) return
@@ -163,24 +179,31 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
         apiKey: String,
         workspacePath: String? = null,
         onFilesChanged: (() -> Unit)? = null,
-        onStatus: (String) -> Unit,
     ) {
+        if (_agentRunning.value) return
         val state = _uiState.value
-        val rootPath = workspacePath ?: state.projectPath ?: state.path?.let { File(it).parent } ?: return
+        val rootPath = workspacePath ?: state.projectPath ?: state.path?.let { File(it).parent }
+        log(AgentLogEntry.Kind.USER, instruction)
+        if (rootPath == null) {
+            log(AgentLogEntry.Kind.ERROR, "No workspace folder to run in")
+            return
+        }
         val workspaceDir = File(rootPath)
 
         save {
+            _agentRunning.value = true
             viewModelScope.launch(Dispatchers.IO) {
-                onStatus("Starting agent...")
+                log(AgentLogEntry.Kind.INFO, "Starting agent in ${workspaceDir.name}/")
 
                 val workspaceTools = IdeWorkspaceTools(
                     workspaceDir = workspaceDir,
                     onFileModified = { modifiedFile ->
                         val activePath = _uiState.value.path
-                        if (activePath != null && modifiedFile.canonicalPath == File(activePath).canonicalPath) {
-                            viewModelScope.launch(Dispatchers.Main) {
+                        viewModelScope.launch(Dispatchers.Main) {
+                            if (activePath != null && modifiedFile.canonicalPath == File(activePath).canonicalPath) {
                                 reload()
                             }
+                            onFilesChanged?.invoke()
                         }
                     }
                 )
@@ -212,14 +235,27 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
                     toolRegistry = ToolRegistry { tools(workspaceTools) }
                 ) {
                     handleEvents {
+                        onLLMCallStarting { ctx ->
+                            log(AgentLogEntry.Kind.INFO, "Waiting for model (${ctx.tools.size} tools)...")
+                        }
+                        onLLMCallCompleted { ctx ->
+                            val text = ctx.response?.textContent()?.trim().orEmpty()
+                            if (text.isNotEmpty()) log(AgentLogEntry.Kind.AGENT, text)
+                        }
                         onToolCallStarting { ctx ->
-                            onStatus("Running ${ctx.toolName}...")
+                            log(AgentLogEntry.Kind.TOOL, "${ctx.toolName} ${ctx.toolArgs}".take(LOG_PREVIEW))
                         }
-                        onAgentCompleted { ctx ->
-                            onStatus("Done: ${ctx.result}")
+                        onToolCallCompleted { ctx ->
+                            log(AgentLogEntry.Kind.INFO, "${ctx.toolName} ok: ${ctx.toolResult}".take(LOG_PREVIEW))
                         }
-                        onAgentExecutionFailed { ctx ->
-                            onStatus("Error: ${ctx.error.message}")
+                        onToolCallFailed { ctx ->
+                            log(AgentLogEntry.Kind.ERROR, "${ctx.toolName} failed: ${ctx.message}")
+                        }
+                        onToolValidationFailed { ctx ->
+                            log(AgentLogEntry.Kind.ERROR, "${ctx.toolName} bad arguments: ${ctx.message}")
+                        }
+                        onAgentCompleted {
+                            log(AgentLogEntry.Kind.INFO, "Done")
                         }
                     }
                 }
@@ -228,10 +264,13 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
                     agent.run(instruction)
                 } catch (e: Exception) {
                     val msg = e.message ?: "Unknown error"
-                    onStatus("Error: $msg")
+                    log(AgentLogEntry.Kind.ERROR, msg)
                     withContext(Dispatchers.Main) {
                         Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
                     }
+                } finally {
+                    _agentRunning.value = false
+                    withContext(Dispatchers.Main) { onFilesChanged?.invoke() }
                 }
 
             }
@@ -240,3 +279,5 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
 
     private fun tools(workspaceTools: Any) {}
 }
+
+private const val LOG_PREVIEW = 300
