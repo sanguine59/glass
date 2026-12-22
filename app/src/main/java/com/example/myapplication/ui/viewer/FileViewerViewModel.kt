@@ -177,6 +177,7 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
     fun runAgentInstruction(
         instruction: String,
         apiKey: String,
+        modelId: String,
         workspacePath: String? = null,
         onFilesChanged: (() -> Unit)? = null,
     ) {
@@ -193,7 +194,7 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
         save {
             _agentRunning.value = true
             viewModelScope.launch(Dispatchers.IO) {
-                log(AgentLogEntry.Kind.INFO, "Starting agent in ${workspaceDir.name}/")
+                log(AgentLogEntry.Kind.INFO, "Starting agent in ${workspaceDir.name}/ with $modelId")
 
                 val workspaceTools = IdeWorkspaceTools(
                     workspaceDir = workspaceDir,
@@ -208,9 +209,9 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
                     }
                 )
 
-                val autoFreeModel = LLModel(
+                val model = LLModel(
                     provider = LLMProvider.OpenRouter,
-                    id = "openrouter/free",
+                    id = modelId,
                     capabilities = listOf(
                         LLMCapability.Temperature,
                         LLMCapability.Tools,
@@ -225,7 +226,7 @@ class FileViewerViewModel(application: Application) : AndroidViewModel(applicati
 
                 val agent = AIAgent(
                     promptExecutor = MultiLLMPromptExecutor(openRouterClient),
-                    llmModel = autoFreeModel,
+                    llmModel = model,
                     systemPrompt = """
                     You are an embedded coding agent inside an Android IDE.
                     Project root: ${workspaceDir.name}
